@@ -5,6 +5,7 @@
 
 CC ?= clang
 CFLAGS ?= -O3 -Wall -Wextra -Werror -fPIC -Iinclude
+LDLIBS += -lm
 PYTHON ?= python3
 
 UNAME_S := $(shell uname -s)
@@ -30,11 +31,11 @@ $(BUILD_DIR):
 
 $(LIB_TARGET): $(C_SRCS) include/etalon.h | $(BUILD_DIR)
 	@echo "Building shared library $(LIB_TARGET)..."
-	$(CC) $(CFLAGS) -shared -o $(LIB_TARGET) $(C_SRCS)
+	$(CC) $(CFLAGS) -shared -o $(LIB_TARGET) $(C_SRCS) $(LDLIBS)
 
 $(TEST_C_TARGET): $(C_SRCS) $(C_TEST_SRCS) include/etalon.h | $(BUILD_DIR)
 	@echo "Building C test executable $(TEST_C_TARGET)..."
-	$(CC) $(CFLAGS) -o $(TEST_C_TARGET) $(C_SRCS) $(C_TEST_SRCS)
+	$(CC) $(CFLAGS) -o $(TEST_C_TARGET) $(C_SRCS) $(C_TEST_SRCS) $(LDLIBS)
 
 test: all
 	@$(PYTHON) scripts/run_full_suite.py
