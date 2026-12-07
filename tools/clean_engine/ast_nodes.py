@@ -80,7 +80,7 @@ class TypeSig(ASTNode):
         return f"{self.name} :: {' -> '.join(types)}"
 
 class FunctionDef(ASTNode):
-    def __init__(self, name: str, patterns: List[str], body: Any, guards: Optional[List[Tuple_Guard]] = None, where_defs: Optional[List['FunctionDef']] = None):
+    def __init__(self, name: str, patterns: List[str], body: Any, guards: Optional[List["Tuple_Guard"]] = None, where_defs: Optional[List['FunctionDef']] = None):
         self.name = name
         self.patterns = patterns
         self.body = body
