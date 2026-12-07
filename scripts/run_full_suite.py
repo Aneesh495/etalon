@@ -13,7 +13,6 @@ Copyright (c) 2026 Aneesh Krishna. All rights reserved.
 Distributed under the MIT License.
 """
 
-import os
 import subprocess
 import sys
 import time
@@ -43,37 +42,10 @@ def main():
     print(f" Workspace: {REPO_ROOT}")
     print(f"{'='*72}")
 
-    # Build C library first
-    build_dir = REPO_ROOT / "build"
-    build_dir.mkdir(parents=True, exist_ok=True)
-
-    c_sources = list((REPO_ROOT / "src" / "c").glob("*.c"))
-    include_dir = REPO_ROOT / "include"
-
-    ext = ".dylib" if sys.platform == "darwin" else ".so"
-    lib_path = build_dir / f"libetalon{ext}"
-    compile_cmd = [
-        "clang", "-O3", "-fPIC", "-shared", "-Wall", "-Wextra",
-        f"-I{include_dir}", "-o", str(lib_path), *[str(s) for s in c_sources]
-    ]
-
-    print("Compiling libetalon shared library...")
-    res = subprocess.run(compile_cmd, cwd=str(REPO_ROOT))
-    if res.returncode != 0:
-        print("Failed to compile libetalon")
+    # Use the same compiler, flags, and platform-specific targets as the Makefile.
+    if not run_step("Build the C library and test executable", ["make", "all"]):
         sys.exit(1)
-
-    # Compile C test binary
-    c_test_bin = build_dir / "test_c"
-    c_test_src = REPO_ROOT / "tests" / "c" / "test_c_subsystem.c"
-    c_test_compile = [
-        "clang", "-O3", "-Wall", "-Wextra", "-Werror",
-        f"-I{include_dir}", "-o", str(c_test_bin), *[str(s) for s in c_sources], str(c_test_src)
-    ]
-    res = subprocess.run(c_test_compile, cwd=str(REPO_ROOT))
-    if res.returncode != 0:
-        print("Failed to compile test_c binary")
-        sys.exit(1)
+    c_test_bin = REPO_ROOT / "build" / "test_c"
 
     steps = [
         ("No Em Dashes Verification", [sys.executable, "scripts/verify_no_em_dashes.py"]),
