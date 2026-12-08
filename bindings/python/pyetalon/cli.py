@@ -97,7 +97,7 @@ def cmd_gn_sim(args):
     print("=" * 72)
 
 def cmd_failover_bench(args):
-    print_header(f"SUB-50MS OPTICAL PROTECTION FAILOVER BENCHMARK ({args.iterations} RUNS)")
+    print_header(f"OPTICAL PROTECTION FAILOVER SIMULATION ({args.iterations} RUNS)")
     bench = benchmark_failover_latency(iterations=args.iterations)
 
     print(f"Benchmark Iterations:        {bench['iterations']}")
@@ -105,7 +105,8 @@ def cmd_failover_bench(args):
     print(f"Average Switchover Latency:  {bench['avg_latency_us']:.2f} us ({bench['avg_latency_ms']:.3f} ms)")
     print(f"99th Percentile Latency:     {bench['p99_latency_us']:.2f} us ({bench['p99_latency_us'] / 1000.0:.3f} ms)")
     print(f"Maximum Switchover Latency:  {bench['max_latency_us']:.2f} us ({bench['max_latency_ms']:.3f} ms)")
-    print(f"Carrier 50ms SLA Status:     {'PASS (SUB-50MS GUARANTEE MET)' if bench['sub_50ms_compliant'] else 'FAIL'}")
+    print(f"Simulated 50ms target:      {'PASS' if bench['sub_50ms_compliant'] else 'FAIL'}")
+    print("This software simulation does not measure live hardware or establish an SLA.")
     print("=" * 72)
 
 def cmd_otn_frame(args):
