@@ -138,7 +138,9 @@ def test_cli_execution():
     # Test failover-bench
     res = subprocess.run([sys.executable, str(cli_path), "failover-bench", "--iterations", "50"], capture_output=True, text=True)
     assert res.returncode == 0
-    assert "PASS (SUB-50MS GUARANTEE MET)" in res.stdout
+    assert "Simulated 50ms target:" in res.stdout and "PASS" in res.stdout
+    assert "does not measure live hardware or establish an SLA" in res.stdout
+    assert "GUARANTEE" not in res.stdout
 
 if __name__ == "__main__":
     test_native_library_loaded()
