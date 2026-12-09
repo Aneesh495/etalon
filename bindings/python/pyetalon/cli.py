@@ -157,6 +157,12 @@ def cmd_heatmap(args):
         print(f"Link {l_id:2d} | Node {link.src_node:2d} -> Node {link.dst_node:2d} | {link.distance_km:5.0f} km |   {util:4.1f}%    | [{bar}]")
     print("=" * 72)
 
+def positive_count(value: str) -> int:
+    count = int(value)
+    if count < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return count
+
 def main():
     parser = argparse.ArgumentParser(
         prog="etalon-cli",
@@ -170,7 +176,7 @@ def main():
 
     # gn-sim
     p_gn = subparsers.add_parser("gn-sim", help="Run Gaussian Noise model physical-layer simulation")
-    p_gn.add_argument("--spans", type=int, default=10, help="Number of 80km spans")
+    p_gn.add_argument("--spans", type=positive_count, default=10, help="Number of 80km spans")
     p_gn.add_argument("--span-length", type=float, default=80.0, help="Length per span in km")
     p_gn.add_argument("--launch-power", type=float, default=0.0, help="Launch power in dBm")
     p_gn.add_argument("--baud-rate", type=float, default=64.0, help="Symbol rate in GBaud")
@@ -181,7 +187,7 @@ def main():
 
     # failover-bench
     p_fail = subparsers.add_parser("failover-bench", help="Benchmark sub-50ms protection switching")
-    p_fail.add_argument("--iterations", type=int, default=1000, help="Number of test switchovers")
+    p_fail.add_argument("--iterations", type=positive_count, default=1000, help="Number of test switchovers")
     p_fail.set_defaults(func=cmd_failover_bench)
 
     # otn-frame
