@@ -79,18 +79,12 @@ class OtnFrame:
         self.uncorrectable_blocks = 0
 
     def set_payload(self, payload: bytes) -> None:
-        """Packs user payload into OTU frame rows."""
-        max_payload = (FEC_OFFSET - 16) * FRAME_ROWS
-        write_len = min(len(payload), max_payload)
-        offset = 0
+        """Replace the payload and zero unused bytes, matching the native setter."""
+        row_capacity = FEC_OFFSET - 16
         for row in range(FRAME_ROWS):
             row_start = row * FRAME_COLS + 16
-            row_capacity = FEC_OFFSET - 16
-            chunk_len = min(write_len - offset, row_capacity)
-            if chunk_len <= 0:
-                break
-            self.raw_data[row_start : row_start + chunk_len] = payload[offset : offset + chunk_len]
-            offset += chunk_len
+            chunk = payload[row * row_capacity : (row + 1) * row_capacity]
+            self.raw_data[row_start : row_start + row_capacity] = chunk.ljust(row_capacity, b"\0")
 
     def compute_section_bip8(self) -> int:
         """Computes OPU/ODU Section Monitoring BIP-8 parity."""
