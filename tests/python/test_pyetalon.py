@@ -29,6 +29,9 @@ from pyetalon.gn_model import (
 )
 from pyetalon.otn import (
     OtnFrame,
+    FEC_OFFSET,
+    FRAME_COLS,
+    FRAME_ROWS,
     compute_bip8,
     rs255_239_encode,
     rs255_239_decode,
@@ -85,6 +88,24 @@ def test_otn_frame_fec():
     ok, errors_corrected = frame.decode_fec()
     assert ok, "16-way interleaved FEC must correct injected errors"
     assert errors_corrected == 2
+
+def test_otn_payload_replacement():
+    frame = OtnFrame()
+    capacity = FEC_OFFSET - 16
+    frame.set_payload(b"X" * (capacity * FRAME_ROWS))
+    frame.encode_fec()
+    overhead = [frame.raw_data[row * FRAME_COLS:row * FRAME_COLS + 16] for row in range(FRAME_ROWS)]
+    parity = [frame.raw_data[row * FRAME_COLS + FEC_OFFSET:(row + 1) * FRAME_COLS]
+              for row in range(FRAME_ROWS)]
+    for replacement in (b"A" * capacity + b"YZ", b"", b"Z" * (capacity * FRAME_ROWS + 1)):
+        frame.set_payload(replacement)
+        payload = b"".join(frame.raw_data[row * FRAME_COLS + 16:row * FRAME_COLS + FEC_OFFSET]
+                           for row in range(FRAME_ROWS))
+        assert payload == replacement[:capacity * FRAME_ROWS].ljust(capacity * FRAME_ROWS, b"\0")
+        for row in range(FRAME_ROWS):
+            offset = row * FRAME_COLS
+            assert frame.raw_data[offset:offset + 16] == overhead[row]
+            assert frame.raw_data[offset + FEC_OFFSET:offset + FRAME_COLS] == parity[row]
 
 def test_gn_model_evaluation():
     spans = [FiberSpan(length_km=80.0, loss_db_per_km=0.20) for _ in range(5)]
@@ -151,6 +172,8 @@ if __name__ == "__main__":
     print("[PASS] test_rs255_239_codeword")
     test_otn_frame_fec()
     print("[PASS] test_otn_frame_fec")
+    test_otn_payload_replacement()
+    print("[PASS] test_otn_payload_replacement")
     test_gn_model_evaluation()
     print("[PASS] test_gn_model_evaluation")
     test_protection_switching()
