@@ -9,6 +9,7 @@ Distributed under the MIT License.
 """
 
 import argparse
+import math
 import sys
 import time
 from .core import (
@@ -157,6 +158,20 @@ def cmd_heatmap(args):
         print(f"Link {l_id:2d} | Node {link.src_node:2d} -> Node {link.dst_node:2d} | {link.distance_km:5.0f} km |   {util:4.1f}%    | [{bar}]")
     print("=" * 72)
 
+def finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise argparse.ArgumentTypeError("must be finite")
+    return number
+
+
+def positive_finite_float(value: str) -> float:
+    number = finite_float(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return number
+
+
 def positive_count(value: str) -> int:
     count = int(value)
     if count < 1:
@@ -177,10 +192,10 @@ def main():
     # gn-sim
     p_gn = subparsers.add_parser("gn-sim", help="Run Gaussian Noise model physical-layer simulation")
     p_gn.add_argument("--spans", type=positive_count, default=10, help="Number of 80km spans")
-    p_gn.add_argument("--span-length", type=float, default=80.0, help="Length per span in km")
-    p_gn.add_argument("--launch-power", type=float, default=0.0, help="Launch power in dBm")
-    p_gn.add_argument("--baud-rate", type=float, default=64.0, help="Symbol rate in GBaud")
-    p_gn.add_argument("--noise-figure", type=float, default=4.5, help="EDFA noise figure in dB")
+    p_gn.add_argument("--span-length", type=positive_finite_float, default=80.0, help="Length per span in km")
+    p_gn.add_argument("--launch-power", type=finite_float, default=0.0, help="Launch power in dBm")
+    p_gn.add_argument("--baud-rate", type=positive_finite_float, default=64.0, help="Symbol rate in GBaud")
+    p_gn.add_argument("--noise-figure", type=finite_float, default=4.5, help="EDFA noise figure in dB")
     p_gn.add_argument("--modulation", type=str, default="16qam", choices=["qpsk", "8qam", "16qam", "64qam"])
     p_gn.add_argument("--fec", type=str, default="sd15", choices=["none", "hd7", "sd15", "sd27"])
     p_gn.set_defaults(func=cmd_gn_sim)
