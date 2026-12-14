@@ -156,6 +156,20 @@ def test_cli_execution():
     assert res.returncode == 0
     assert "Generalized OSNR" in res.stdout
 
+    # Nonphysical or non-finite inputs must not emit a simulation report.
+    for option, value in (
+        ("--span-length", "-1"), ("--span-length", "nan"),
+        ("--baud-rate", "0"), ("--baud-rate", "inf"),
+        ("--launch-power", "inf"), ("--noise-figure", "nan"),
+    ):
+        invalid = subprocess.run(
+            [sys.executable, str(cli_path), "gn-sim", "--spans", "2", option, value],
+            capture_output=True, text=True,
+        )
+        assert invalid.returncode == 2, (option, value, invalid.stdout, invalid.stderr)
+        assert option in invalid.stderr and "Traceback" not in invalid.stderr
+        assert "Feasibility Status" not in invalid.stdout
+
     # Test failover-bench
     res = subprocess.run([sys.executable, str(cli_path), "failover-bench", "--iterations", "50"], capture_output=True, text=True)
     assert res.returncode == 0
