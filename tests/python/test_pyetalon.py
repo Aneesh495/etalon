@@ -42,6 +42,8 @@ from pyetalon.protection import (
     benchmark_failover_latency,
 )
 from pyetalon.topology import (
+    OpticalFiberLink,
+    OpticalNode,
     OpticalTopology,
     load_standard_topology,
 )
@@ -177,7 +179,32 @@ def test_cli_execution():
     assert "does not measure live hardware or establish an SLA" in res.stdout
     assert "GUARANTEE" not in res.stdout
 
+def test_link_replacement_keeps_adjacency_in_sync():
+    topology = OpticalTopology(name="Three-node test")
+    for node_id in (1, 2, 3):
+        topology.add_node(OpticalNode(node_id, str(node_id)))
+    topology.add_link(OpticalFiberLink(8, 1, 2, 10))
+    topology.add_link(OpticalFiberLink(8, 1, 3, 11))
+    assert topology.adjacency[1] == [8], topology.adjacency
+    topology.add_link(OpticalFiberLink(8, 2, 3, 12))
+    assert topology.adjacency == {1: [], 2: [8], 3: []}, topology.adjacency
+    assert topology.links[8].src_node == 2
+    assert topology.link_count == 1
+    assert topology.total_fiber_km == 12
+    for src, dst in ((9, 3), (2, 9)):
+        try:
+            topology.add_link(OpticalFiberLink(8, src, dst, 13))
+        except ValueError as error:
+            assert "unknown endpoint" in str(error)
+        else:
+            raise AssertionError("unknown endpoint was accepted")
+        assert topology.adjacency == {1: [], 2: [8], 3: []}
+        assert topology.links[8].distance_km == 12
+
+
 if __name__ == "__main__":
+    test_link_replacement_keeps_adjacency_in_sync()
+    print("[PASS] test_link_replacement_keeps_adjacency_in_sync")
     test_native_library_loaded()
     print("[PASS] test_native_library_loaded")
     test_bip8_parity()
