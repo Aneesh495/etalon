@@ -24,3 +24,16 @@ jobs:
           persist-credentials: false
       - name: Build and verify
         run: make test
+      - name: Verify Python wheel and standalone CLI
+        run: |
+          python3 -m venv "$RUNNER_TEMP/etalon-build"
+          "$RUNNER_TEMP/etalon-build/bin/python" -m pip install wheel 'setuptools>=61'
+          "$RUNNER_TEMP/etalon-build/bin/python" -m pip wheel --no-deps --no-build-isolation ./bindings/python -w "$RUNNER_TEMP/etalon-wheel"
+          python3 scripts/check-wheel-description.py "$RUNNER_TEMP/etalon-wheel/"*.whl
+          python3 -m venv "$RUNNER_TEMP/etalon-installed"
+          "$RUNNER_TEMP/etalon-installed/bin/python" -m pip install --no-index --no-deps "$RUNNER_TEMP/etalon-wheel/"*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/etalon-installed/bin/etalon-cli" status > etalon-status.log
+          grep -F 'FALLBACK (Pure Python)' etalon-status.log
+          "$RUNNER_TEMP/etalon-installed/bin/etalon-cli" gn-sim --spans 2 > etalon-simulation.log
+          grep -F 'Feasibility Status:' etalon-simulation.log
