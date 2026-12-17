@@ -136,6 +136,18 @@ def test_protection_switching():
     assert pair.switch_count == 1
     assert latency_us < 50000.0, f"Failover latency must be < 50ms, got {latency_us / 1000.0} ms"
 
+def test_failover_p99_uses_nearest_rank_without_rounding_up():
+    from unittest.mock import patch
+    from pyetalon.protection import benchmark_failover_latency
+
+    for count, expected in ((1, 1), (99, 99), (100, 99), (200, 198)):
+        measured = [(True, float(i)) for i in range(count, 0, -1)]
+        with patch("pyetalon.protection.trigger_failover", side_effect=measured):
+            stats = benchmark_failover_latency(count)
+        assert stats["p99_latency_us"] == expected, (count, stats)
+        assert stats["max_latency_us"] == count, (count, stats)
+
+
 def test_topologies_loading():
     usnet = load_standard_topology("usnet")
     assert usnet.node_count == 24
@@ -203,6 +215,8 @@ def test_link_replacement_keeps_adjacency_in_sync():
 
 
 if __name__ == "__main__":
+    test_failover_p99_uses_nearest_rank_without_rounding_up()
+    print("[PASS] test_failover_p99_uses_nearest_rank_without_rounding_up")
     test_link_replacement_keeps_adjacency_in_sync()
     print("[PASS] test_link_replacement_keeps_adjacency_in_sync")
     test_native_library_loaded()
