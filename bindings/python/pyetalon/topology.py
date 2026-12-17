@@ -53,8 +53,14 @@ class OpticalTopology:
             self.adjacency[node.node_id] = []
 
     def add_link(self, link: OpticalFiberLink) -> None:
+        if link.src_node not in self.nodes or link.dst_node not in self.nodes:
+            raise ValueError(f"link {link.link_id} has an unknown endpoint")
+        previous = self.links.get(link.link_id)
+        if previous is None or previous.src_node != link.src_node:
+            if previous is not None:
+                self.adjacency[previous.src_node].remove(link.link_id)
+            self.adjacency[link.src_node].append(link.link_id)
         self.links[link.link_id] = link
-        self.adjacency[link.src_node].append(link.link_id)
 
     @property
     def node_count(self) -> int:
