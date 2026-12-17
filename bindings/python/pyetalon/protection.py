@@ -86,7 +86,9 @@ def benchmark_failover_latency(iterations: int = 1000) -> dict:
     avg_us = sum(latencies) / len(latencies)
     max_us = max(latencies)
     min_us = min(latencies)
-    p99_us = sorted(latencies)[int(0.99 * len(latencies))]
+    # Nearest rank: ceil(99 * n / 100) converted to a zero-based index.
+    rank = len(latencies) - len(latencies) // 100
+    p99_us = sorted(latencies)[rank - 1]
 
     avg_ms = avg_us / 1000.0
     max_ms = max_us / 1000.0
