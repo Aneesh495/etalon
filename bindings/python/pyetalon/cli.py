@@ -145,17 +145,17 @@ def cmd_heatmap(args):
     print(f"Loaded Topology: {topo.name}")
     print(f"Nodes: {topo.node_count} | Links: {topo.link_count} | Total Fiber: {topo.total_fiber_km:.1f} km\n")
 
-    # Display link spectrum usage
-    print("Link ID | Endpoints        | Length   | Utilization | Spectrum Grid (6.25 GHz Slices)")
-    print("-" * 72)
     for l_id, link in list(topo.links.items())[:10]:
-        # Simulate spectrum allocation
-        bar = ""
-        for i in range(40):
-            occupied = (l_id * 17 + i * 7) % 11 < 3
-            bar += "#" if occupied else "."
-        util = (bar.count("#") / len(bar)) * 100.0
-        print(f"Link {l_id:2d} | Node {link.src_node:2d} -> Node {link.dst_node:2d} | {link.distance_km:5.0f} km |   {util:4.1f}%    | [{bar}]")
+        slots = link.spectrum_slots
+        columns = min(40, len(slots))
+        # Bin consecutive slices into at most 40 characters without losing the
+        # edge slices. Utilization still counts individual slots, not bins.
+        bar = "".join(
+            "#" if any(slots[i * len(slots) // columns : (i + 1) * len(slots) // columns]) else "."
+            for i in range(columns)
+        )
+        util = link.utilization_percent if slots else 0.0
+        print(f"Link {l_id:2d} | Node {link.src_node:2d} -> Node {link.dst_node:2d} | {link.distance_km:5.0f} km    | {util:4.1f}%    | [{bar}]")
     print("=" * 72)
 
 def finite_float(value: str) -> float:

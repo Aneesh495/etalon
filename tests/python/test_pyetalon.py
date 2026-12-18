@@ -214,6 +214,42 @@ def test_link_replacement_keeps_adjacency_in_sync():
         assert topology.links[8].distance_km == 12
 
 
+def test_heatmap_shows_model_slots_not_synthetic_occupancy():
+    result = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "bin" / "etalon-cli"), "heatmap", "--topology", "core"],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    rows = [line.split("|") for line in result.stdout.splitlines() if "| Node " in line]
+    assert len(rows) == 8
+    for row in rows:
+        assert row[-2].strip() == "0.0%", row
+        assert row[-1].strip() == "[" + "." * 40 + "]", row
+
+
+def test_heatmap_bins_include_the_last_slot_and_report_exact_percentage():
+    from argparse import Namespace
+    from contextlib import redirect_stdout
+    from io import StringIO
+    from unittest.mock import patch
+
+    from pyetalon.cli import cmd_heatmap
+
+    topology = OpticalTopology("Occupied fixture")
+    topology.add_node(OpticalNode(node_id=1, name="Near"))
+    topology.add_node(OpticalNode(node_id=2, name="Far"))
+    topology.add_link(OpticalFiberLink(
+        link_id=1, src_node=1, dst_node=2, distance_km=90.0,
+        spectrum_slots=[True] + [False] * 78 + [True],
+    ))
+    output = StringIO()
+    with patch("pyetalon.cli.load_standard_topology", return_value=topology), redirect_stdout(output):
+        cmd_heatmap(Namespace(topology="core"))
+    row, = [line.split("|") for line in output.getvalue().splitlines() if "| Node " in line]
+    assert row[-2].strip() == "2.5%", row
+    assert row[-1].strip() == "[#" + "." * 38 + "#]", row
+
+
 if __name__ == "__main__":
     test_failover_p99_uses_nearest_rank_without_rounding_up()
     print("[PASS] test_failover_p99_uses_nearest_rank_without_rounding_up")
@@ -237,4 +273,8 @@ if __name__ == "__main__":
     print("[PASS] test_topologies_loading")
     test_cli_execution()
     print("[PASS] test_cli_execution")
+    test_heatmap_shows_model_slots_not_synthetic_occupancy()
+    print("[PASS] test_heatmap_shows_model_slots_not_synthetic_occupancy")
+    test_heatmap_bins_include_the_last_slot_and_report_exact_percentage()
+    print("[PASS] test_heatmap_bins_include_the_last_slot_and_report_exact_percentage")
     print("ALL PYTHON TESTS PASSED.")
