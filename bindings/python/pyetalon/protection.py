@@ -60,6 +60,10 @@ def trigger_failover(
         pair.switch_count = c_pair.switch_count
         return (status == EtalonStatus.OK, pair.failover_latency_us)
 
+    if defect not in (SignalState.LOSS_OF_SIGNAL, SignalState.LOSS_OF_FRAME,
+                      SignalState.ALARM_INDICATION):
+        return True, pair.failover_latency_us
+
     # Pure Python benchmarked switchover simulation
     t0 = time.perf_counter_ns()
     if pair.primary_active:

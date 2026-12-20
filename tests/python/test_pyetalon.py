@@ -136,6 +136,19 @@ def test_protection_switching():
     assert pair.switch_count == 1
     assert latency_us < 50000.0, f"Failover latency must be < 50ms, got {latency_us / 1000.0} ms"
 
+def test_fallback_does_not_switch_on_healthy_or_degraded_signal():
+    from unittest.mock import patch
+
+    for signal in (SignalState.HEALTHY, SignalState.DEGRADED):
+        pair = ProtectionPair(101, 10, 20, failover_latency_us=12.0, switch_count=2)
+        with patch("pyetalon.protection.has_native_lib", return_value=False):
+            ok, latency_us = trigger_failover(pair, signal)
+        assert ok
+        assert pair.primary_active
+        assert pair.switch_count == 2
+        assert latency_us == pair.failover_latency_us == 12.0
+
+
 def test_failover_p99_uses_nearest_rank_without_rounding_up():
     from unittest.mock import patch
     from pyetalon.protection import benchmark_failover_latency
@@ -251,6 +264,7 @@ def test_heatmap_bins_include_the_last_slot_and_report_exact_percentage():
 
 
 if __name__ == "__main__":
+    test_fallback_does_not_switch_on_healthy_or_degraded_signal()
     test_failover_p99_uses_nearest_rank_without_rounding_up()
     print("[PASS] test_failover_p99_uses_nearest_rank_without_rounding_up")
     test_link_replacement_keeps_adjacency_in_sync()
