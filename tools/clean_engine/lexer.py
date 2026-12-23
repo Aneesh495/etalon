@@ -72,13 +72,13 @@ def tokenize(source: str) -> List[Token]:
         start_pos = match.start()
         col = start_pos - line_start + 1
 
-        if kind in ("COMMENT_LINE", "COMMENT_BLOCK", "WS"):
-            newlines = value.count("\n")
-            if newlines > 0:
-                line_num += newlines
-                line_start = match.end() - (len(value) - value.rfind("\n") - 1)
-            continue
+        if kind not in ("COMMENT_LINE", "COMMENT_BLOCK", "WS"):
+            tokens.append(Token(kind, value, line_num, col))
 
-        tokens.append(Token(kind, value, line_num, col))
+        # Every matched token, including a multiline literal, advances position.
+        newlines = value.count("\n")
+        if newlines:
+            line_num += newlines
+            line_start = start_pos + value.rfind("\n") + 1
 
     return tokens

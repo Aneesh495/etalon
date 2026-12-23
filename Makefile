@@ -39,6 +39,7 @@ $(TEST_C_TARGET): $(C_SRCS) $(C_TEST_SRCS) include/etalon.h | $(BUILD_DIR)
 
 test: all
 	@$(PYTHON) scripts/run_full_suite.py
+	@PYTHONPATH=tools $(PYTHON) -m unittest discover -s tools -p test_lexer_positions.py
 
 check-style:
 	@$(PYTHON) scripts/verify_no_em_dashes.py
