@@ -11,7 +11,7 @@ from typing import List, Tuple, Optional
 
 TOKEN_SPEC = [
     ("COMMENT_BLOCK", r"/\*[\s\S]*?\*/"),
-    ("COMMENT_LINE",  r"//.*"),
+    ("COMMENT_LINE",  r"//[^\r\n]*"),
     ("STRING",        r'"(?:\\.|[^"\\])*"'),
     ("CHAR",          r"'(?:\\.|[^'\\])'"),
     ("REAL",          r"[-+]?[0-9]+\.[0-9]+([eE][-+]?[0-9]+)?"),
@@ -76,9 +76,9 @@ def tokenize(source: str) -> List[Token]:
             tokens.append(Token(kind, value, line_num, col))
 
         # Every matched token, including a multiline literal, advances position.
-        newlines = value.count("\n")
+        newlines = list(re.finditer(r"\r\n|\r|\n", value))
         if newlines:
-            line_num += newlines
-            line_start = start_pos + value.rfind("\n") + 1
+            line_num += len(newlines)
+            line_start = start_pos + newlines[-1].end()
 
     return tokens
