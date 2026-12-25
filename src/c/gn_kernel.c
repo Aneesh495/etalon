@@ -39,7 +39,7 @@ etalon_status_t etalon_gn_compute_nli(
     double channel_spacing_hz,
     double* out_nli_w) {
 
-    if (!span || !out_nli_w || symbol_rate_baud <= 0 || channel_power_w <= 0) {
+    if (!span || !out_nli_w || !isfinite(center_freq_hz) || center_freq_hz <= 0 || symbol_rate_baud <= 0 || channel_power_w <= 0) {
         return ETALON_ERROR_INVALID_PARAM;
     }
 
@@ -97,7 +97,7 @@ etalon_status_t etalon_gn_compute_nli(
     return ETALON_STATUS_OK;
 }
 
-etalon_status_t etalon_evaluate_lightpath(
+etalon_status_t etalon_evaluate_lightpath_at_frequency(
     const etalon_fiber_span_t* spans,
     const etalon_edfa_t* amplifiers,
     uint32_t span_count,
@@ -105,14 +105,15 @@ etalon_status_t etalon_evaluate_lightpath(
     double symbol_rate_baud,
     etalon_modulation_t mod,
     etalon_fec_type_t fec,
+    double center_freq,
     etalon_lightpath_metrics_t* out_metrics) {
 
-    if (!spans || !amplifiers || !out_metrics || span_count == 0) {
+    if (!spans || !amplifiers || !out_metrics || span_count == 0 ||
+        !isfinite(center_freq) || center_freq <= 0) {
         return ETALON_ERROR_INVALID_PARAM;
     }
 
     double channel_power_w = pow(10.0, (launch_power_dbm - 30.0) / 10.0);
-    double center_freq = ETALON_REF_FREQ_HZ;
     double total_ase_w = 0.0;
     double total_nli_w = 0.0;
 
@@ -185,4 +186,13 @@ etalon_status_t etalon_evaluate_lightpath(
     out_metrics->feasible = (estimated_ber <= ber_threshold && fec_margin_db >= 0.0);
 
     return ETALON_STATUS_OK;
+}
+
+etalon_status_t etalon_evaluate_lightpath(
+    const etalon_fiber_span_t* spans, const etalon_edfa_t* amplifiers,
+    uint32_t span_count, double launch_power_dbm, double symbol_rate_baud,
+    etalon_modulation_t mod, etalon_fec_type_t fec, etalon_lightpath_metrics_t* out_metrics) {
+    return etalon_evaluate_lightpath_at_frequency(
+        spans, amplifiers, span_count, launch_power_dbm, symbol_rate_baud,
+        mod, fec, ETALON_REF_FREQ_HZ, out_metrics);
 }
