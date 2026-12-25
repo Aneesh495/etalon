@@ -194,6 +194,13 @@ if _LIB_PATH:
             ctypes.POINTER(CLightpathMetrics),
         ]
         _LIB.etalon_evaluate_lightpath.restype = ctypes.c_int
+        # Older installed libraries retain the legacy fixed-carrier entry point.
+        if hasattr(_LIB, "etalon_evaluate_lightpath_at_frequency"):
+            _LIB.etalon_evaluate_lightpath_at_frequency.argtypes = (
+                _LIB.etalon_evaluate_lightpath.argtypes[:-1]
+                + [ctypes.c_double, ctypes.POINTER(CLightpathMetrics)]
+            )
+            _LIB.etalon_evaluate_lightpath_at_frequency.restype = ctypes.c_int
 
         _LIB.etalon_otn_init_frame.argtypes = [ctypes.POINTER(COtnFrame)]
         _LIB.etalon_otn_init_frame.restype = ctypes.c_int

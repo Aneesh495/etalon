@@ -24,6 +24,7 @@ from .core import (
 
 PLANCK_H = 6.62607015e-34
 SPEED_OF_LIGHT = 299792458.0
+REFERENCE_CARRIER_FREQ_HZ = 193.1e12
 
 @dataclass
 class FiberSpan:
@@ -131,6 +132,8 @@ def compute_nli(
     channel_spacing_hz: float = 50e9,
 ) -> float:
     """Computes Non-Linear Interference (NLI) power in Watts for a fiber span using the GN model."""
+    if not math.isfinite(center_freq_hz) or center_freq_hz <= 0:
+        raise ValueError("Carrier frequency must be finite and positive")
     if has_native_lib():
         lib = get_lib()
         c_span = span.to_c_struct()
@@ -150,8 +153,9 @@ def compute_nli(
             return float(c_nli.value)
 
     # Pure Python Analytical GN Model formula
-    gamma = span.gamma
-    beta2_abs = abs(span.beta2)
+    wavelength = SPEED_OF_LIGHT / center_freq_hz
+    gamma = 2.0 * math.pi * span.non_linear_index_n2 / (wavelength * span.effective_area_um2 * 1e-12)
+    beta2_abs = abs(span.dispersion_ps_nm_km * 1e-6 * wavelength**2 / (2.0 * math.pi * SPEED_OF_LIGHT))
     alpha = span.alpha_neper
     b_opt = num_channels * channel_spacing_hz
 
@@ -173,7 +177,10 @@ def evaluate_lightpath(
 ) -> LightpathMetrics:
     """Evaluates the generalized OSNR (gOSNR), Q-factor, and reach feasibility for an optical path."""
     span_count = len(spans)
-    assert span_count == len(amplifiers), "Number of spans and amplifiers must match"
+    if span_count == 0 or span_count != len(amplifiers):
+        raise ValueError("Nonempty spans and amplifiers must match")
+    if not math.isfinite(carrier_freq_hz) or carrier_freq_hz <= 0:
+        raise ValueError("Carrier frequency must be finite and positive")
 
     if has_native_lib() and span_count > 0:
         import ctypes
@@ -182,16 +189,15 @@ def evaluate_lightpath(
         c_amplifiers = (CEdfa * span_count)(*(a.to_c_struct() for a in amplifiers))
         c_metrics = CLightpathMetrics()
 
-        status = lib.etalon_evaluate_lightpath(
-            c_spans,
-            c_amplifiers,
-            span_count,
-            launch_power_dbm,
-            symbol_rate_baud,
-            modulation.value,
-            fec.value,
-            ctypes.byref(c_metrics),
-        )
+        args = (c_spans, c_amplifiers, span_count, launch_power_dbm,
+                symbol_rate_baud, modulation.value, fec.value)
+        if hasattr(lib, "etalon_evaluate_lightpath_at_frequency"):
+            status = lib.etalon_evaluate_lightpath_at_frequency(
+                *args, carrier_freq_hz, ctypes.byref(c_metrics))
+        elif carrier_freq_hz == REFERENCE_CARRIER_FREQ_HZ:
+            status = lib.etalon_evaluate_lightpath(*args, ctypes.byref(c_metrics))
+        else:
+            status = EtalonStatus.INVALID_PARAM
         if status == EtalonStatus.OK:
             return LightpathMetrics.from_c_struct(c_metrics)
 
@@ -206,8 +212,9 @@ def evaluate_lightpath(
         # Accumulated ASE noise per amplifier
         g_linear = 10.0 ** (edfa.gain_db / 10.0)
         nf_linear = 10.0 ** (edfa.noise_figure_db / 10.0)
-        p_ase = nf_linear * PLANCK_H * carrier_freq_hz * (g_linear - 1.0) * b_ref
-        ase_noise_total += p_ase
+        if edfa.ase_enabled:
+            p_ase = nf_linear * PLANCK_H * carrier_freq_hz * (g_linear - 1.0) * b_ref
+            ase_noise_total += p_ase
 
         # Accumulated NLI noise per span
         p_nli = compute_nli(span, carrier_freq_hz, symbol_rate_baud, signal_power_w)

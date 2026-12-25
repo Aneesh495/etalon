@@ -224,6 +224,18 @@ etalon_status_t etalon_evaluate_lightpath(
     etalon_fec_type_t fec,
     etalon_lightpath_metrics_t* out_metrics);
 
+/* Explicit carrier frequency; the legacy entry point uses ETALON_REF_FREQ_HZ. */
+etalon_status_t etalon_evaluate_lightpath_at_frequency(
+    const etalon_fiber_span_t* spans,
+    const etalon_edfa_t* amplifiers,
+    uint32_t span_count,
+    double launch_power_dbm,
+    double symbol_rate_baud,
+    etalon_modulation_t mod,
+    etalon_fec_type_t fec,
+    double carrier_freq_hz,
+    etalon_lightpath_metrics_t* out_metrics);
+
 /* OTN Framing and RS(255, 239) Engine */
 etalon_status_t etalon_otn_init_frame(etalon_otn_frame_t* frame);
 etalon_status_t etalon_otn_set_payload(etalon_otn_frame_t* frame, const uint8_t* payload, size_t len);

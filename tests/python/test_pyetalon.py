@@ -126,6 +126,47 @@ def test_gn_model_evaluation():
     assert metrics.fec_margin_db > 0.0, "Expected positive FEC operating margin"
     assert metrics.feasible, "5x80km lightpath must be feasible under 16-QAM and 15% SD-FEC"
 
+def test_lightpath_explicit_carrier_contract():
+    import math
+    from unittest.mock import patch
+    spans, amps = [FiberSpan()], [OpticalAmplifier()]
+    low = evaluate_lightpath(spans, amps, carrier_freq_hz=180e12)
+    high = evaluate_lightpath(spans, amps, carrier_freq_hz=200e12)
+    assert low.carrier_freq_hz == 180e12 and high.carrier_freq_hz == 200e12
+    assert math.isclose(low.ase_noise_power_w/high.ase_noise_power_w, .9, rel_tol=1e-12)
+    assert low.nli_noise_power_w != high.nli_noise_power_w
+    from types import SimpleNamespace
+    from pyetalon.core import get_lib
+    lib = get_lib()
+    legacy = SimpleNamespace(etalon_evaluate_lightpath=lib.etalon_evaluate_lightpath,
+                             etalon_gn_compute_nli=lib.etalon_gn_compute_nli)
+    with patch("pyetalon.gn_model.get_lib", return_value=legacy):
+        replay = evaluate_lightpath(spans, amps, carrier_freq_hz=180e12)
+        assert replay.carrier_freq_hz == 180e12
+        assert replay.ase_noise_power_w > 0
+    with patch("pyetalon.gn_model.has_native_lib", return_value=False):
+        low = evaluate_lightpath(spans, amps, carrier_freq_hz=180e12)
+        high = evaluate_lightpath(spans, amps, carrier_freq_hz=200e12)
+        assert math.isclose(low.ase_noise_power_w/high.ase_noise_power_w, .9, rel_tol=1e-12)
+        assert low.nli_noise_power_w != high.nli_noise_power_w
+        no_ase = evaluate_lightpath(spans, [OpticalAmplifier(ase_enabled=False)])
+        assert no_ase.ase_noise_power_w == 0.0
+    for invalid in (0.0, float("nan"), float("inf")):
+        try:
+            evaluate_lightpath(spans, amps, carrier_freq_hz=invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid carrier accepted")
+    for invalid_spans, invalid_amps in (([], []), (spans, [])):
+        try:
+            evaluate_lightpath(invalid_spans, invalid_amps)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid span count accepted")
+
+
 def test_protection_switching():
     pair = ProtectionPair(service_id=202, primary_path_id=10, backup_path_id=20)
     assert pair.primary_active
@@ -281,6 +322,8 @@ if __name__ == "__main__":
     print("[PASS] test_otn_payload_replacement")
     test_gn_model_evaluation()
     print("[PASS] test_gn_model_evaluation")
+    test_lightpath_explicit_carrier_contract()
+    print("[PASS] test_lightpath_explicit_carrier_contract")
     test_protection_switching()
     print("[PASS] test_protection_switching")
     test_topologies_loading()

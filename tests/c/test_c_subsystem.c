@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#include <math.h>
 
 static int g_tests_run = 0;
 static int g_tests_passed = 0;
@@ -150,6 +151,17 @@ static void test_gaussian_noise_model(void) {
     TEST_ASSERT(metrics.feasible == true, "5-span 400km DP-QPSK lightpath is physically feasible");
     TEST_ASSERT(metrics.snr_db > 15.0, "OSNR exceeds 15 dB threshold for QPSK");
     TEST_ASSERT(metrics.estimated_ber < 1e-3, "Pre-FEC BER within HD-FEC 7% limit");
+    etalon_lightpath_metrics_t custom;
+    const double freq = 180e12;
+    TEST_ASSERT(etalon_evaluate_lightpath_at_frequency(spans, amps, 5, 0.0, 64e9,
+        ETALON_MOD_DP_QPSK, ETALON_FEC_HARD_DECISION_7, freq, &custom) == ETALON_STATUS_OK,
+        "Evaluate explicit carrier");
+    TEST_ASSERT(custom.carrier_freq_hz == freq, "Exact declared carrier retained");
+    TEST_ASSERT(fabs(custom.ase_noise_power_w / metrics.ase_noise_power_w -
+        freq / ETALON_REF_FREQ_HZ) < 1e-12, "ASE ratio follows declared carrier");
+    TEST_ASSERT(etalon_evaluate_lightpath_at_frequency(spans, amps, 5, 0.0, 64e9,
+        ETALON_MOD_DP_QPSK, ETALON_FEC_HARD_DECISION_7, 0.0, &custom) == ETALON_ERROR_INVALID_PARAM,
+        "Reject zero carrier");
 }
 
 static void test_cross_connect_and_protection(void) {
