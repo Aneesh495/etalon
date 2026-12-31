@@ -164,6 +164,56 @@ static void test_gaussian_noise_model(void) {
         "Reject zero carrier");
 }
 
+static void test_gn_invalid_domain(void) {
+    printf("[TEST] GN invalid domain leaves output unchanged...\n");
+    etalon_fiber_span_t span = {0};
+    span.length_km = 80.0;
+    span.loss_db_per_km = 0.20;
+    span.dispersion_ps_nm_km = 17.0;
+    span.effective_area_um2 = 80.0;
+    span.non_linear_index_n2 = 2.6e-20;
+    double output = -123.0;
+    const double bad[] = {NAN, INFINITY, -1.0, 0.0};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
+        TEST_ASSERT(etalon_gn_compute_nli(&span, ETALON_REF_FREQ_HZ, bad[i],
+            1e-3, 80, 50e9, &output) == ETALON_ERROR_INVALID_PARAM,
+            "GN rejects invalid symbol rate");
+        TEST_ASSERT(output == -123.0, "Rejected rate preserves output");
+        TEST_ASSERT(etalon_gn_compute_nli(&span, ETALON_REF_FREQ_HZ, 64e9,
+            bad[i], 80, 50e9, &output) == ETALON_ERROR_INVALID_PARAM,
+            "GN rejects invalid channel power");
+        TEST_ASSERT(output == -123.0, "Rejected power preserves output");
+        etalon_fiber_span_t invalid = span;
+        invalid.loss_db_per_km = bad[i];
+        TEST_ASSERT(etalon_gn_compute_nli(&invalid, ETALON_REF_FREQ_HZ, 64e9,
+            1e-3, 80, 50e9, &output) == ETALON_ERROR_INVALID_PARAM,
+            "GN rejects invalid span loss");
+        TEST_ASSERT(output == -123.0, "Rejected loss preserves output");
+        invalid = span;
+        invalid.effective_area_um2 = bad[i];
+        TEST_ASSERT(etalon_gn_compute_nli(&invalid, ETALON_REF_FREQ_HZ, 64e9,
+            1e-3, 80, 50e9, &output) == ETALON_ERROR_INVALID_PARAM,
+            "GN rejects invalid effective area");
+        TEST_ASSERT(output == -123.0, "Rejected area preserves output");
+    }
+    TEST_ASSERT(etalon_gn_compute_nli(&span, ETALON_REF_FREQ_HZ, 64e9,
+        1e-3, 0, 50e9, &output) == ETALON_ERROR_INVALID_PARAM,
+        "GN rejects zero channel count");
+    TEST_ASSERT(output == -123.0, "Rejected count preserves output");
+    TEST_ASSERT(etalon_gn_compute_nli(&span, ETALON_REF_FREQ_HZ, 64e9,
+        1e-3, 80, NAN, &output) == ETALON_ERROR_INVALID_PARAM,
+        "GN rejects nonfinite multi-channel spacing");
+    TEST_ASSERT(output == -123.0, "Rejected spacing preserves output");
+    TEST_ASSERT(etalon_gn_compute_nli(&span, ETALON_REF_FREQ_HZ, 64e9,
+        1e-3, 1, 0.0, &output) == ETALON_STATUS_OK,
+        "GN accepts a single channel without spacing");
+    TEST_ASSERT(isfinite(output) && output > 0.0, "Single-channel NLI remains finite");
+    span.non_linear_index_n2 = 0.0;
+    TEST_ASSERT(etalon_gn_compute_nli(&span, ETALON_REF_FREQ_HZ, 64e9,
+        1e-3, 1, 0.0, &output) == ETALON_STATUS_OK && output == 0.0,
+        "Zero Kerr coefficient produces exactly zero NLI");
+}
+
 static void test_cross_connect_and_protection(void) {
     printf("[TEST] Running fast WSS cross-connect switching and sub-50ms protection failover...\n");
 
@@ -206,6 +256,7 @@ int main(void) {
     test_rs255_239();
     test_otn_frame();
     test_gaussian_noise_model();
+    test_gn_invalid_domain();
     test_cross_connect_and_protection();
 
     printf("=================================================================\n");
