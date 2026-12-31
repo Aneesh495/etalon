@@ -39,7 +39,18 @@ etalon_status_t etalon_gn_compute_nli(
     double channel_spacing_hz,
     double* out_nli_w) {
 
-    if (!span || !out_nli_w || !isfinite(center_freq_hz) || center_freq_hz <= 0 || symbol_rate_baud <= 0 || channel_power_w <= 0) {
+    if (!span || !out_nli_w ||
+        !isfinite(center_freq_hz) || center_freq_hz <= 0.0 ||
+        !isfinite(symbol_rate_baud) || symbol_rate_baud <= 0.0 ||
+        !isfinite(channel_power_w) || channel_power_w <= 0.0 ||
+        num_channels == 0 ||
+        !isfinite(channel_spacing_hz) || channel_spacing_hz < 0.0 ||
+        (num_channels > 1 && channel_spacing_hz == 0.0) ||
+        !isfinite(span->length_km) || span->length_km < 0.0 ||
+        !isfinite(span->loss_db_per_km) || span->loss_db_per_km <= 0.0 ||
+        !isfinite(span->dispersion_ps_nm_km) ||
+        !isfinite(span->effective_area_um2) || span->effective_area_um2 <= 0.0 ||
+        !isfinite(span->non_linear_index_n2) || span->non_linear_index_n2 < 0.0) {
         return ETALON_ERROR_INVALID_PARAM;
     }
 
@@ -93,7 +104,9 @@ etalon_status_t etalon_gn_compute_nli(
     }
 
     /* Integrate PSD over optical channel bandwidth */
-    *out_nli_w = (g_nli_spm + g_nli_xpm) * b_ch;
+    const double nli_w = (g_nli_spm + g_nli_xpm) * b_ch;
+    if (!isfinite(nli_w) || nli_w < 0.0) return ETALON_ERROR_INVALID_PARAM;
+    *out_nli_w = nli_w;
     return ETALON_STATUS_OK;
 }
 
